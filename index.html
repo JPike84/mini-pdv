@@ -312,19 +312,28 @@ function deleteProduct(ean){
 function openNewProduct(){openProductForm(null);}
 function openEditProduct(ean){var p=DB.products.find(function(p){return p.ean===ean;});openProductForm(p||null);}
 function openProductForm(p){
-  var isEdit=!!p;
+  var isEdit=!!(p&&p.ean&&DB.products.find(function(x){return x.ean===p.ean;}));
+  window._pf={ean:p?p.ean:'',name:p?p.name:'',price:p?String(p.price):'',storeCode:p?p.storeCode:'',isEdit:isEdit,oldEan:p?p.ean:''};
   var h='<h2>'+(isEdit?'✏️ Editar Produto':'➕ Novo Produto')+'</h2>';
   h+='<label>EAN (Código de barras)</label>';
   h+='<div class="row" style="margin-bottom:10px">';
-  h+='<input id="pf-ean" placeholder="Ex: 7891234567890" inputmode="numeric" style="margin:0;flex:1" value="'+esc(p?p.ean:'')+'" '+(isEdit?'readonly':'')+' >';
-  h+='<button class="btn btn-dark" style="width:48px;height:48px;padding:0;border-radius:10px;font-size:22px;flex-shrink:0;margin:0" onclick="openScan(\'product\')">📷</button>';
+  h+='<input id="pf-ean" placeholder="Ex: 7891234567890" inputmode="numeric" style="margin:0;flex:1" value="'+esc(p?p.ean:'')+'" '+(isEdit?'readonly':'')+' oninput="window._pf.ean=this.value">';
+  h+='<button class="btn btn-dark" style="width:48px;height:48px;padding:0;border-radius:10px;font-size:22px;flex-shrink:0;margin:0" onclick="captureAndScan()">📷</button>';
   h+='</div>';
-  h+='<label>Nome do produto</label><input id="pf-name" placeholder="Nome do produto" value="'+esc(p?p.name:'')+'">';
-  h+='<label>Preço (R$)</label><input id="pf-price" type="number" inputmode="decimal" placeholder="0,00" step="0.01" value="'+esc(p?p.price:'')+'">';
-  h+='<label>Código da loja</label><input id="pf-code" placeholder="Ex: A001" value="'+esc(p?p.storeCode:'')+'">';
+  h+='<label>Nome do produto</label><input id="pf-name" placeholder="Nome do produto" value="'+esc(p?p.name:'')+'" oninput="window._pf.name=this.value">';
+  h+='<label>Preço (R$)</label><input id="pf-price" type="number" inputmode="decimal" placeholder="0,00" step="0.01" value="'+esc(p?p.price:'')+'" oninput="window._pf.price=this.value">';
+  h+='<label>Código da loja</label><input id="pf-code" placeholder="Ex: A001" value="'+esc(p?p.storeCode:'')+'" oninput="window._pf.storeCode=this.value">';
   h+='<button class="btn btn-dark" onclick="saveProduct(\''+esc(p?p.ean:'')+'\')">💾 Salvar produto</button>';
   h+='<button class="btn btn-gray" onclick="closeOverlay()">Cancelar</button>';
   showOverlay(h);
+}
+function captureAndScan(){
+  var pf=window._pf||{};
+  pf.name=(document.getElementById('pf-name')||{}).value||pf.name||'';
+  pf.price=(document.getElementById('pf-price')||{}).value||pf.price||'';
+  pf.storeCode=(document.getElementById('pf-code')||{}).value||pf.storeCode||'';
+  window._pf=pf;
+  openScan('product');
 }
 function saveProduct(oldEan){
   var ean=(document.getElementById('pf-ean').value||'').trim();
@@ -596,8 +605,14 @@ function scanDetect(code){
     if(p){addToCart(p.ean);}
     else showNotif('EAN não cadastrado: '+code,'#f59e0b');
   } else if(scanTarget==='product'){
-    var ef=document.getElementById('pf-ean');
-    if(ef)ef.value=code;
+    // Reabre o formulário com EAN preenchido e demais campos preservados
+    var pf=window._pf||{};
+    pf.ean=code;
+    window._pf=pf;
+    closeOverlay();
+    setTimeout(function(){
+      openProductForm({ean:pf.ean,name:pf.name||'',price:pf.price||'',storeCode:pf.storeCode||''});
+    },150);
   }
 }
 
